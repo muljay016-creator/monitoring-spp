@@ -1,0 +1,64 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function getUserDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isActiveUser() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserDoc().data.aktif == true;
+    }
+
+    function isAdmin() {
+      return isActiveUser() && getUserDoc().data.role == 'admin';
+    }
+
+    function isStaffOrAdmin() {
+      return isActiveUser() && (getUserDoc().data.role == 'admin' || getUserDoc().data.role == 'staff');
+    }
+
+    // Akun Petugas Internal
+    match /users/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      // Izinkan user pertama mendaftarkan dirinya saat setup awal atau Admin mengelola user
+      allow create: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow update, delete: if isAdmin();
+    }
+
+    // Data Master Santri: Staff hanya baca, Admin penuh
+    match /santri/{nis} {
+      allow read: if isStaffOrAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Tagihan SPP: Staff boleh baca & update (pembayaran + status WA), Admin penuh
+    match /tagihan_spp/{idTagihan} {
+      allow read: if isStaffOrAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isStaffOrAdmin();
+
+      // CATATAN PORTAL WALI SANTRI (MASA DEPAN):
+      // Jika nanti membuka halaman publik cek tagihan via NIS (tanpa login),
+      // disarankan membatasi query agar hanya boleh membaca jika menyertakan filter `nis`,
+      // atau memisahkan koleksi publik ringkas `tagihan_publik/{idTagihan}`.
+    }
+
+    // Riwayat Transaksi: Staff boleh baca & buat transaksi baru, edit/hapus hanya Admin
+    match /riwayat_transaksi/{noKwitansi} {
+      allow read: if isStaffOrAdmin();
+      allow create: if isStaffOrAdmin();
+      allow update, delete: if isAdmin();
+    }
+
+    // Pengaturan Lembaga & Template WA: Staff boleh baca, ubah hanya Admin
+    match /pengaturan/{docId} {
+      allow read: if isStaffOrAdmin();
+      allow write: if isAdmin();
+    }
+  }
+}

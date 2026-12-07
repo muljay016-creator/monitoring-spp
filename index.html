@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="id" class="h-full bg-slate-50">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitoring SPP Santri — Sistem Administrasi Keuangan</title>
+  <meta name="description" content="Aplikasi web Monitoring Pembayaran SPP Santri modern dengan Firebase Auth, Firestore, Pengingat WhatsApp, dan Cetak Kwitansi/Laporan." />
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS Play CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              200: '#a7f3d0',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              800: '#065f46',
+              900: '#064e3b',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Custom Styles & Print CSS -->
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body class="h-full font-sans text-slate-800 antialiased selection:bg-emerald-100 selection:text-emerald-900">
+
+  <!-- =========================================================
+       TOAST NOTIFICATION CONTAINER
+  ========================================================== -->
+  <div id="toast-container" class="no-print fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- =========================================================
+       LOADING OVERLAY (AUTH CHECK)
+  ========================================================== -->
+  <div id="auth-loading-view" class="no-print fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-50">
+    <div class="w-12 h-12 rounded-2xl bg-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-600/20 mb-4 animate-pulse">
+      <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+      </svg>
+    </div>
+    <p class="text-sm font-medium text-slate-600">Memuat sistem Monitoring SPP...</p>
+  </div>
+
+  <!-- =========================================================
+       LOGIN VIEW
+  ========================================================== -->
+  <section id="login-view" class="no-print hidden min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 p-4">
+    <div class="w-full max-w-md">
+      <!-- Firebase Config Warning Banner -->
+      <div id="firebase-config-warning" class="hidden mb-4 rounded-xl border border-amber-300/60 bg-amber-50 p-4 text-amber-900 shadow-lg">
+        <div class="flex items-start gap-3">
+          <svg class="w-5 h-5 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          <div class="text-xs leading-relaxed">
+            <p class="font-semibold text-amber-950">Konfigurasi Firebase Belum Diisi</p>
+            <p class="mt-1">Silakan isi <code class="px-1 py-0.5 bg-amber-100 rounded font-mono">firebaseConfig</code> di file <code class="px-1 py-0.5 bg-amber-100 rounded font-mono">js/firebase-config.js</code> dengan API Key project Firebase Anda sebelum login.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-2xl border border-slate-200/80 overflow-hidden">
+        <div class="px-6 pt-8 pb-6 bg-gradient-to-r from-emerald-700 to-emerald-600 text-white">
+          <div class="flex items-center gap-3 mb-3">
+            <div class="w-11 h-11 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center border border-white/20">
+              <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="text-xl font-bold tracking-tight">Monitoring SPP Santri</h1>
+              <p class="text-emerald-100 text-xs">Portal Bendahara &amp; Staff Administrasi</p>
+            </div>
+          </div>
+        </div>
+
+        <form id="login-form" class="p-6 space-y-5">
+          <div id="login-error-box" class="hidden rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs text-rose-700 font-medium"></div>
+
+          <div>
+            <label for="login-email" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Email Petugas</label>
+            <input id="login-email" type="email" required autocomplete="email" placeholder="bendahara@pesantren.id"
+              class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 outline-none transition" />
+          </div>
+
+          <div>
+            <label for="login-password" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Kata Sandi</label>
+            <div class="relative">
+              <input id="login-password" type="password" required autocomplete="current-password" placeholder="••••••••"
+                class="w-full rounded-xl border border-slate-300 px-4 py-2.5 pr-11 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 outline-none transition" />
+              <button type="button" id="toggle-password-btn" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600" aria-label="Tampilkan sandi">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" id="login-submit-btn"
+            class="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold py-2.5 px-4 text-sm shadow-sm shadow-emerald-600/20 transition flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed">
+            <span>Masuk ke Sistem</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+            </svg>
+          </button>
+
+          <p class="text-[11px] text-center text-slate-500 pt-1">
+            Akses dilindungi Firebase Authentication &amp; Role-Based Access Control (Admin/Bendahara &amp; Staff).
+          </p>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       MAIN APPLICATION SHELL
+  ========================================================== -->
+  <div id="app-shell" class="no-print hidden min-h-screen flex flex-col lg:flex-row">
+
+    <!-- Mobile Backdrop -->
+    <div id="sidebar-backdrop" class="hidden fixed inset-0 z-30 bg-slate-900/50 backdrop-blur-xs lg:hidden"></div>
+
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-68 bg-slate-900 text-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 lg:static lg:inset-auto transition-transform duration-200 ease-out shrink-0">
+      <!-- Brand -->
+      <div class="h-16 px-5 flex items-center justify-between border-b border-slate-800">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center shrink-0 shadow-sm shadow-emerald-500/20">
+            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <p id="sidebar-lembaga-name" class="text-sm font-bold text-white truncate">Monitoring SPP</p>
+            <p class="text-[11px] text-emerald-400 font-medium truncate">Administrasi Keuangan</p>
+          </div>
+        </div>
+        <button id="close-sidebar-btn" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800" aria-label="Tutup menu">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Nav Links -->
+      <nav class="flex-1 p-3 space-y-1 overflow-y-auto">
+        <p class="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Menu Utama</p>
+
+        <button data-nav="dashboard" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition text-left bg-emerald-600/15 text-emerald-400">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+          </svg>
+          <span>Dashboard &amp; Tagihan</span>
+        </button>
+
+        <button data-nav="santri" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition text-left text-slate-300 hover:bg-slate-800 hover:text-white">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span>Data Master Santri</span>
+        </button>
+
+        <button data-nav="transaksi" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition text-left text-slate-300 hover:bg-slate-800 hover:text-white">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+          </svg>
+          <span>Riwayat Transaksi</span>
+        </button>
+
+        <p class="px-3 pt-4 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Sistem</p>
+
+        <button data-nav="pengaturan" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition text-left text-slate-300 hover:bg-slate-800 hover:text-white">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span>Pengaturan &amp; Seed Data</span>
+        </button>
+      </nav>
+
+      <!-- User Profile Card -->
+      <div class="p-3 border-t border-slate-800 bg-slate-900/80">
+        <div class="flex items-center gap-3 px-2 py-2 rounded-xl bg-slate-800/70">
+          <div id="user-avatar-initials" class="w-9 h-9 rounded-lg bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0">AD</div>
+          <div class="min-w-0 flex-1">
+            <p id="user-display-name" class="text-xs font-semibold text-white truncate">Admin</p>
+            <span id="user-role-badge" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-500/20 text-emerald-300">Admin / Bendahara</span>
+          </div>
+          <button id="logout-btn" title="Keluar" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-700/60 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Content Area -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Header -->
+      <header class="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="open-sidebar-btn" class="lg:hidden p-2 -ml-2 rounded-xl text-slate-600 hover:bg-slate-100" aria-label="Buka menu">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          <div class="min-w-0">
+            <h2 id="page-title" class="text-base sm:text-lg font-bold text-slate-900 truncate">Dashboard Monitoring SPP</h2>
+            <p id="page-subtitle" class="text-xs text-slate-500 hidden sm:block truncate">Pantau status tagihan, pencatatan pembayaran, pengingat WhatsApp, dan rekap cetak.</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="refresh-data-btn" title="Muat ulang data dari Firestore"
+            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition">
+            <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span class="hidden sm:inline">Sinkronkan</span>
+          </button>
+          <button id="header-print-rekap-btn"
+            class="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            </svg>
+            <span class="hidden sm:inline">Cetak Rekap</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Views Container -->
+      <main class="flex-1 p-4 sm:p-6 space-y-6 max-w-[1440px] w-full mx-auto">
+
+        <!-- =================================================
+             VIEW 1: DASHBOARD & MONITORING TAGIHAN
+        ================================================== -->
+        <section id="view-dashboard" class="space-y-6">
+          <!-- Summary Stat Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <!-- Total Santri Aktif -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Santri Aktif</p>
+                <span class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                  </svg>
+                </span>
+              </div>
+              <p id="stat-santri-aktif" class="mt-3 text-2xl font-bold text-slate-900">0</p>
+              <p id="stat-santri-sub" class="mt-1 text-xs text-slate-500">Dari 0 total santri terdaftar</p>
+            </div>
+
+            <!-- Total Pemasukan Bulan Ini -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Pemasukan Periode</p>
+                <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </span>
+              </div>
+              <p id="stat-pemasukan" class="mt-3 text-2xl font-bold text-emerald-700">Rp 0</p>
+              <p id="stat-pemasukan-sub" class="mt-1 text-xs text-slate-500">Total terbayar pada filter bulan</p>
+            </div>
+
+            <!-- Total Sisa Tagihan / Tunggakan -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Sisa Tagihan</p>
+                <span class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </span>
+              </div>
+              <p id="stat-sisa-tagihan" class="mt-3 text-2xl font-bold text-rose-600">Rp 0</p>
+              <p id="stat-sisa-sub" class="mt-1 text-xs text-slate-500">0 tagihan belum lunas</p>
+            </div>
+
+            <!-- Persentase Kelunasan -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Persentase Kelunasan</p>
+                <span class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </span>
+              </div>
+              <div class="mt-3 flex items-baseline gap-2">
+                <p id="stat-kelunasan" class="text-2xl font-bold text-slate-900">0%</p>
+                <span id="stat-kelunasan-count" class="text-xs text-slate-500">(0/0 tagihan)</span>
+              </div>
+              <div class="mt-2.5 h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                <div id="stat-kelunasan-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Action Toolbar & Filters -->
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs space-y-4">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="btn-open-generate-tagihan" class="admin-only inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 text-xs font-semibold shadow-xs transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                  </svg>
+                  <span>Buat Tagihan Bulanan</span>
+                </button>
+                <button id="btn-update-tunggakan" class="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 px-3.5 py-2 text-xs font-semibold transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <span>Cek Jatuh Tempo</span>
+                </button>
+              </div>
+
+              <!-- Bulk WA Actions -->
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="btn-select-unpaid-wa" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 px-3 py-2 text-xs font-semibold transition">
+                  <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                  </svg>
+                  <span>Pilih Belum Bayar/Tunggakan</span>
+                </button>
+                <button id="btn-open-wa-modal" class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 text-xs font-semibold shadow-xs transition">
+                  <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5l-1.406 5.156 5.281-1.375c1.469.797 3.109 1.219 4.75 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2zm5.813 14.125c-.25.703-1.438 1.344-2 1.422-.516.078-1.172.109-1.891-.125-.438-.141-1-.328-1.719-.641-3.016-1.297-4.984-4.328-5.141-4.531-.141-.203-1.219-1.625-1.219-3.094 0-1.469.766-2.188 1.047-2.484.281-.297.609-.375.813-.375.203 0 .406.016.578.016.188 0 .438-.078.688.516.25.609.859 2.094.938 2.25.078.156.125.344.016.547-.109.203-.156.344-.313.516-.156.172-.328.391-.469.516-.156.156-.313.328-.141.641.172.313.781 1.281 1.672 2.078 1.156 1.031 2.125 1.344 2.438 1.5.313.156.484.125.672-.078.188-.203.781-.906.984-1.219.203-.313.406-.266.688-.156.281.109 1.797.844 2.109 1 .313.156.516.234.594.359.078.125.078.734-.172 1.438z"/>
+                  </svg>
+                  <span>Kirim Pengingat WA (<span id="selected-wa-count">0</span>)</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Filter Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-100">
+              <div>
+                <label for="filter-search" class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Cari Nama / NIS</label>
+                <div class="relative">
+                  <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                  <input id="filter-search" type="search" placeholder="Ketik nama atau NIS..."
+                    class="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 outline-none" />
+                </div>
+              </div>
+
+              <div>
+                <label for="filter-bulan" class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Bulan Tagihan</label>
+                <input id="filter-bulan" type="month"
+                  class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 outline-none" />
+              </div>
+
+              <div>
+                <label for="filter-kelas" class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Jenjang / Kelas</label>
+                <select id="filter-kelas"
+                  class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 outline-none">
+                  <option value="">Semua Jenjang / Kelas</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="filter-status" class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Status Pembayaran</label>
+                <select id="filter-status"
+                  class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 outline-none">
+                  <option value="">Semua Status</option>
+                  <option value="Lunas">Lunas</option>
+                  <option value="Cicilan">Cicilan</option>
+                  <option value="Belum Bayar">Belum Bayar</option>
+                  <option value="Tunggakan">Tunggakan</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Monitoring Table (Desktop) & Card List (Mobile) -->
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div class="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60">
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold text-slate-800">Daftar Tagihan SPP</h3>
+                <span id="monitoring-count-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-200/70 text-slate-700">0 data</span>
+              </div>
+              <div class="flex items-center gap-3 text-xs text-slate-500">
+                <button id="btn-clear-selection" class="hidden text-emerald-700 hover:underline font-medium">Bersihkan Pilihan</button>
+                <button id="btn-reset-filters" class="text-slate-600 hover:text-slate-900 font-medium">Reset Filter</button>
+              </div>
+            </div>
+
+            <!-- Desktop Table -->
+            <div class="hidden md:block overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    <th class="py-3 pl-4 pr-2 w-10">
+                      <input id="select-all-monitoring" type="checkbox" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" title="Pilih semua baris tampil" />
+                    </th>
+                    <th class="py-3 px-3">NIS</th>
+                    <th class="py-3 px-3">Nama Santri</th>
+                    <th class="py-3 px-3">Jenjang / Kelas</th>
+                    <th class="py-3 px-3 text-right">Nominal SPP</th>
+                    <th class="py-3 px-3">Bulan</th>
+                    <th class="py-3 px-3">Status</th>
+                    <th class="py-3 px-3 text-right">Sisa Tagihan</th>
+                    <th class="py-3 px-3 text-center">Status WA</th>
+                    <th class="py-3 pl-3 pr-4 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="monitoring-table-body" class="divide-y divide-slate-100 text-sm">
+                  <!-- Rendered dynamically -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Mobile Responsive Cards -->
+            <div id="monitoring-mobile-list" class="md:hidden divide-y divide-slate-100">
+              <!-- Rendered dynamically -->
+            </div>
+
+            <!-- Empty State -->
+            <div id="monitoring-empty-state" class="hidden py-14 px-4 text-center">
+              <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+              </div>
+              <p class="text-sm font-semibold text-slate-700">Belum ada data tagihan pada filter ini</p>
+              <p class="text-xs text-slate-500 mt-1 max-w-md mx-auto">Anda dapat membuat tagihan bulanan untuk santri aktif, mengubah filter bulan, atau mengisi data contoh di menu Pengaturan.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- =================================================
+             VIEW 2: DATA MASTER SANTRI
+        ================================================== -->
+        <section id="view-santri" class="hidden space-y-5">
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="relative flex-1 max-w-md">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <input id="santri-search" type="search" placeholder="Cari santri berdasarkan NIS, nama, wali, atau kelas..."
+                class="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 outline-none" />
+            </div>
+            <button id="btn-add-santri" class="admin-only inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 text-xs font-semibold shadow-xs transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              <span>Tambah Santri</span>
+            </button>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div class="hidden md:block overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    <th class="py-3 px-4">NIS</th>
+                    <th class="py-3 px-4">Nama Santri</th>
+                    <th class="py-3 px-4">Jenjang / Kelas</th>
+                    <th class="py-3 px-4">Wali Santri</th>
+                    <th class="py-3 px-4">No. WA Wali</th>
+                    <th class="py-3 px-4 text-right">Nominal SPP</th>
+                    <th class="py-3 px-4 text-center">Status</th>
+                    <th class="py-3 px-4 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="santri-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+              </table>
+            </div>
+            <div id="santri-mobile-list" class="md:hidden divide-y divide-slate-100"></div>
+            <div id="santri-empty-state" class="hidden py-12 text-center text-sm text-slate-500">Belum ada data santri.</div>
+          </div>
+        </section>
+
+        <!-- =================================================
+             VIEW 3: RIWAYAT TRANSAKSI
+        ================================================== -->
+        <section id="view-transaksi" class="hidden space-y-5">
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="relative flex-1 max-w-md">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <input id="transaksi-search" type="search" placeholder="Cari No. Kwitansi, NIS, nama santri, atau petugas..."
+                class="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 outline-none" />
+            </div>
+            <div class="text-xs text-slate-500">
+              Menampilkan <span id="transaksi-count" class="font-semibold text-slate-800">0</span> transaksi tercatat
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div class="hidden md:block overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    <th class="py-3 px-4">No. Kwitansi</th>
+                    <th class="py-3 px-4">Tanggal</th>
+                    <th class="py-3 px-4">Santri (NIS)</th>
+                    <th class="py-3 px-4">Bulan</th>
+                    <th class="py-3 px-4">Metode</th>
+                    <th class="py-3 px-4 text-right">Nominal Bayar</th>
+                    <th class="py-3 px-4">Petugas</th>
+                    <th class="py-3 px-4 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="transaksi-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+              </table>
+            </div>
+            <div id="transaksi-mobile-list" class="md:hidden divide-y divide-slate-100"></div>
+            <div id="transaksi-empty-state" class="hidden py-12 text-center text-sm text-slate-500">Belum ada riwayat transaksi pembayaran.</div>
+          </div>
+        </section>
+
+        <!-- =================================================
+             VIEW 4: PENGATURAN, AKUN STAFF & SEED DATA
+        ================================================== -->
+        <section id="view-pengaturan" class="hidden space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Pengaturan Lembaga & SPP Default -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h3 class="text-base font-bold text-slate-900">Identitas Lembaga &amp; Nominal Dasar</h3>
+                  <p class="text-xs text-slate-500">Ditampilkan pada Kop Kwitansi dan Laporan Cetak.</p>
+                </div>
+                <span class="staff-readonly-badge hidden px-2 py-1 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-medium">Hanya Admin</span>
+              </div>
+              <form id="settings-lembaga-form" class="space-y-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Pondok Pesantren / Lembaga</label>
+                  <input id="set-nama-lembaga" type="text" required class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Alamat Lembaga</label>
+                  <input id="set-alamat-lembaga" type="text" required class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 outline-none" />
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">No. Telepon / Kantor</label>
+                    <input id="set-telp-lembaga" type="text" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Kota (Untuk Tanda Tangan)</label>
+                    <input id="set-kota-lembaga" type="text" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 outline-none" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Bendahara</label>
+                    <input id="set-nama-bendahara" type="text" required class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nominal SPP Default (Rp)</label>
+                    <input id="set-nominal-default" type="number" min="0" step="1000" required class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Tgl Jatuh Tempo (1-28)</label>
+                    <input id="set-jatuh-tempo" type="number" min="1" max="28" required class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 outline-none" />
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Daftar Jenjang/Kelas (pisahkan dengan koma)</label>
+                  <input id="set-daftar-jenjang" type="text" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 outline-none" />
+                </div>
+                <div class="pt-2 flex justify-end">
+                  <button type="submit" class="admin-only rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-semibold transition">Simpan Pengaturan Lembaga</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Seed Dummy Data & Persiapan Portal Wali -->
+            <div class="space-y-6">
+              <div class="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs">
+                <div class="flex items-start justify-between gap-4">
+                  <div>
+                    <h3 class="text-base font-bold text-slate-900">Pengujian Awal &amp; Seed Data Dummy</h3>
+                    <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                      Isi database Firestore secara cepat dengan 10 data santri contoh, tagihan 2 bulan (status Lunas, Cicilan, Belum Bayar, Tunggakan), dan contoh kwitansi transaksi untuk langsung menguji pembayaran, WA, dan cetak PDF.
+                    </p>
+                  </div>
+                </div>
+                <div class="mt-4 flex flex-wrap items-center gap-3">
+                  <button id="btn-seed-dummy" class="admin-only inline-flex items-center gap-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white px-4 py-2.5 text-xs font-semibold transition">
+                    <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+                    </svg>
+                    <span>Isi Data Dummy</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Manajemen Akun Staff (Admin Only) -->
+              <div class="admin-only bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs">
+                <div class="flex items-center justify-between mb-4">
+                  <div>
+                    <h3 class="text-base font-bold text-slate-900">Kelola Akun Petugas &amp; Staff</h3>
+                    <p class="text-xs text-slate-500">Tambah akun Admin/Bendahara atau Staff Administrasi.</p>
+                  </div>
+                  <button id="btn-open-add-user" class="inline-flex items-center gap-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 text-xs font-semibold transition">
+                    + Tambah Akun
+                  </button>
+                </div>
+                <div id="users-list" class="divide-y divide-slate-100 text-sm">
+                  <!-- Rendered dynamically -->
+                </div>
+              </div>
+
+              <!-- Info Arsitektur Portal Wali -->
+              <div class="bg-emerald-50/70 rounded-2xl border border-emerald-200/80 p-5">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-900">Kesiapan Portal Publik / Wali Santri</h4>
+                <p class="mt-1.5 text-xs text-emerald-800 leading-relaxed">
+                  Dokumen di koleksi <code class="px-1 py-0.5 bg-white rounded font-mono">tagihan_spp</code> menggunakan ID deterministik <code class="px-1 py-0.5 bg-white rounded font-mono">{nis}_{YYYY-MM}</code> dan field terindeks <code class="px-1 py-0.5 bg-white rounded font-mono">nis</code>. Halaman publik cek tagihan via NIS nantinya dapat langsung menggunakan helper <code class="px-1 py-0.5 bg-white rounded font-mono">lookupPublicTagihanByNis(nis)</code> di <code class="px-1 py-0.5 bg-white rounded font-mono">js/db.js</code> serta aturan akses di <code class="px-1 py-0.5 bg-white rounded font-mono">firestore.rules</code>.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: INPUT / EDIT PEMBAYARAN SPP
+  ========================================================== -->
+  <div id="payment-modal" class="no-print hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
+        <div>
+          <h3 id="payment-modal-title" class="text-base font-bold text-slate-900">Catat Pembayaran SPP</h3>
+          <p class="text-xs text-slate-500">Pembayaran penuh atau cicilan dengan kwitansi otomatis</p>
+        </div>
+        <button data-close-modal="payment-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="payment-form" class="p-5 space-y-4 overflow-y-auto">
+        <input type="hidden" id="pay-id-tagihan" />
+        <input type="hidden" id="pay-edit-kwitansi" />
+
+        <!-- Detail Tagihan Card -->
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs space-y-1.5">
+          <div class="flex justify-between gap-2">
+            <span class="text-slate-500">Santri</span>
+            <span id="pay-info-santri" class="font-bold text-slate-900 text-right">-</span>
+          </div>
+          <div class="flex justify-between gap-2">
+            <span class="text-slate-500">NIS / Kelas</span>
+            <span id="pay-info-kelas" class="font-medium text-slate-700 text-right">-</span>
+          </div>
+          <div class="flex justify-between gap-2">
+            <span class="text-slate-500">Periode Tagihan</span>
+            <span id="pay-info-bulan" class="font-medium text-slate-700 text-right">-</span>
+          </div>
+          <div class="pt-1.5 border-t border-slate-200 flex justify-between gap-2">
+            <span class="text-slate-500">Total Tagihan / Sudah Dibayar</span>
+            <span id="pay-info-total" class="font-medium text-slate-700 text-right">-</span>
+          </div>
+          <div class="flex justify-between gap-2">
+            <span class="font-semibold text-rose-600">Sisa Tagihan Saat Ini</span>
+            <span id="pay-info-sisa" class="font-bold text-rose-600 text-right">-</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="pay-no-kwitansi" class="block text-xs font-semibold text-slate-600 mb-1">No. Kwitansi</label>
+            <input id="pay-no-kwitansi" type="text" readonly class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono font-semibold text-slate-700 outline-none" />
+          </div>
+          <div>
+            <label for="pay-tanggal" class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Bayar</label>
+            <input id="pay-tanggal" type="date" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="pay-nominal" class="block text-xs font-semibold text-slate-600">Nominal Bayar (Rp)</label>
+              <button type="button" id="pay-fill-full-btn" class="text-[11px] font-semibold text-emerald-700 hover:underline">Bayar Penuh</button>
+            </div>
+            <input id="pay-nominal" type="number" min="1000" step="500" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-emerald-500 outline-none" />
+          </div>
+          <div>
+            <label for="pay-metode" class="block text-xs font-semibold text-slate-600 mb-1">Metode Pembayaran</label>
+            <select id="pay-metode" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 outline-none">
+              <option value="Tunai">Tunai</option>
+              <option value="Transfer/QRIS">Transfer/QRIS</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="pay-catatan" class="block text-xs font-semibold text-slate-600 mb-1">Catatan (Opsional)</label>
+          <input id="pay-catatan" type="text" placeholder="Contoh: Titip wali kelas / cicilan tahap 1" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 outline-none" />
+        </div>
+
+        <!-- Live Preview Status Setelah Bayar -->
+        <div id="pay-preview-result" class="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs flex items-center justify-between">
+          <span class="text-emerald-800 font-medium">Perkiraan Status Setelah Bayar:</span>
+          <span id="pay-preview-status" class="font-bold text-emerald-700">-</span>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+          <button type="button" data-close-modal="payment-modal" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Batal</button>
+          <button type="submit" id="pay-submit-btn" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-semibold shadow-xs transition">Simpan Pembayaran</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: KIRIM PENGINGAT WHATSAPP
+  ========================================================== -->
+  <div id="wa-modal" class="no-print hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Kirim Pengingat WhatsApp Wali Santri</h3>
+          <p class="text-xs text-slate-500">Pilih penerima, sesuaikan template pesan, lalu kirim via WhatsApp &amp; lacak status pengiriman.</p>
+        </div>
+        <button data-close-modal="wa-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- Left: Template Editor -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <label for="wa-template-input" class="text-xs font-bold uppercase tracking-wider text-slate-600">Template Pesan WA</label>
+            <button type="button" id="wa-save-template-btn" class="admin-only text-xs font-semibold text-emerald-700 hover:underline">Simpan Template Default</button>
+          </div>
+          <textarea id="wa-template-input" rows="10"
+            class="w-full rounded-xl border border-slate-300 p-3 text-xs leading-relaxed font-mono focus:border-emerald-500 outline-none"></textarea>
+          <div class="bg-slate-50 rounded-xl border border-slate-200 p-3">
+            <p class="text-[11px] font-semibold text-slate-600 mb-1.5">Variabel Dinamis (klik untuk sisipkan):</p>
+            <div class="flex flex-wrap gap-1.5" id="wa-var-chips">
+              <button type="button" data-var="{nama_wali}" class="wa-var-chip px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-mono text-emerald-700 hover:bg-emerald-50">{nama_wali}</button>
+              <button type="button" data-var="{nama_santri}" class="wa-var-chip px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-mono text-emerald-700 hover:bg-emerald-50">{nama_santri}</button>
+              <button type="button" data-var="{nis}" class="wa-var-chip px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-mono text-emerald-700 hover:bg-emerald-50">{nis}</button>
+              <button type="button" data-var="{jenjang_kelas}" class="wa-var-chip px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-mono text-emerald-700 hover:bg-emerald-50">{jenjang_kelas}</button>
+              <button type="button" data-var="{bulan}" class="wa-var-chip px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-mono text-emerald-700 hover:bg-emerald-50">{bulan}</button>
+              <button type="button" data-var="{rincian_tagihan}" class="wa-var-chip px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-mono text-emerald-700 hover:bg-emerald-50">{rincian_tagihan}</button>
+              <button type="button" data-var="{total_tagihan}" class="wa-var-chip px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-mono text-emerald-700 hover:bg-emerald-50">{total_tagihan}</button>
+            </div>
+          </div>
+
+          <!-- Live Preview -->
+          <div>
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Pratinjau Pesan (<span id="wa-preview-target-name">Pilih santri di kanan</span>)</p>
+            <div id="wa-message-preview" class="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3 text-xs text-slate-700 whitespace-pre-wrap leading-relaxed min-h-[110px]">Klik salah satu santri di daftar penerima untuk melihat pratinjau pesan...</div>
+          </div>
+        </div>
+
+        <!-- Right: Recipient List -->
+        <div class="flex flex-col space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-600">Daftar Penerima (<span id="wa-modal-count">0</span>)</p>
+            <div class="flex items-center gap-2">
+              <button type="button" id="wa-modal-select-unpaid" class="text-xs font-semibold text-emerald-700 hover:underline">Pilih Belum Bayar/Tunggakan</button>
+              <span class="text-slate-300">|</span>
+              <button type="button" id="wa-modal-mark-all-sent" class="text-xs font-semibold text-slate-600 hover:text-slate-900">Tandai Terpilih Terkirim</button>
+            </div>
+          </div>
+          <div id="wa-recipient-list" class="flex-1 rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-y-auto max-h-[430px] bg-white">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-end">
+        <button type="button" data-close-modal="wa-modal" class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: SANTRI ADD / EDIT (ADMIN ONLY)
+  ========================================================== -->
+  <div id="santri-modal" class="no-print hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
+        <h3 id="santri-modal-title" class="text-base font-bold text-slate-900">Tambah Data Santri</h3>
+        <button data-close-modal="santri-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="santri-form" class="p-5 space-y-4 overflow-y-auto">
+        <input type="hidden" id="santri-edit-mode" value="create" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="santri-nis" class="block text-xs font-semibold text-slate-600 mb-1">NIS (Nomor Induk Santri)</label>
+            <input id="santri-nis" type="text" required placeholder="2026001" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono focus:border-emerald-500 outline-none" />
+          </div>
+          <div>
+            <label for="santri-kelas" class="block text-xs font-semibold text-slate-600 mb-1">Jenjang / Kelas</label>
+            <input id="santri-kelas" type="text" list="jenjang-datalist" required placeholder="VII Putra" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 outline-none" />
+            <datalist id="jenjang-datalist"></datalist>
+          </div>
+        </div>
+        <div>
+          <label for="santri-nama" class="block text-xs font-semibold text-slate-600 mb-1">Nama Lengkap Santri</label>
+          <input id="santri-nama" type="text" required placeholder="Ahmad Fauzan" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 outline-none" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="santri-wali" class="block text-xs font-semibold text-slate-600 mb-1">Nama Wali Santri</label>
+            <input id="santri-wali" type="text" required placeholder="Bpk. Hendra" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 outline-none" />
+          </div>
+          <div>
+            <label for="santri-wa" class="block text-xs font-semibold text-slate-600 mb-1">No. WA Wali (format 628xxx)</label>
+            <input id="santri-wa" type="text" required placeholder="6281234567890" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono focus:border-emerald-500 outline-none" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="santri-nominal" class="block text-xs font-semibold text-slate-600 mb-1">Nominal SPP Bulanan (Rp)</label>
+            <input id="santri-nominal" type="number" min="0" step="1000" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold focus:border-emerald-500 outline-none" />
+          </div>
+          <div>
+            <label for="santri-aktif" class="block text-xs font-semibold text-slate-600 mb-1">Status Keaktifan</label>
+            <select id="santri-aktif" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 outline-none">
+              <option value="true">Aktif</option>
+              <option value="false">Non-Aktif / Lulus</option>
+            </select>
+          </div>
+        </div>
+        <div class="pt-2 flex justify-end gap-2 border-t border-slate-100">
+          <button type="button" data-close-modal="santri-modal" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Batal</button>
+          <button type="submit" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-semibold">Simpan Data Santri</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: GENERATE TAGIHAN BULANAN (ADMIN ONLY)
+  ========================================================== -->
+  <div id="generate-modal" class="no-print hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
+        <h3 class="text-base font-bold text-slate-900">Buat Tagihan SPP Bulanan</h3>
+        <button data-close-modal="generate-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="generate-form" class="p-5 space-y-4">
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Sistem akan membuat tagihan otomatis untuk semua <strong>santri aktif</strong> yang belum memiliki tagihan pada bulan terpilih, sesuai nominal SPP masing-masing santri.
+        </p>
+        <div>
+          <label for="gen-bulan" class="block text-xs font-semibold text-slate-600 mb-1">Pilih Bulan Tagihan</label>
+          <input id="gen-bulan" type="month" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 outline-none" />
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" data-close-modal="generate-modal" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Batal</button>
+          <button type="submit" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-semibold">Buat Tagihan Sekarang</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: TAMBAH AKUN STAFF / ADMIN (ADMIN ONLY)
+  ========================================================== -->
+  <div id="user-modal" class="no-print hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
+        <h3 class="text-base font-bold text-slate-900">Tambah Akun Petugas Baru</h3>
+        <button data-close-modal="user-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="user-form" class="p-5 space-y-4">
+        <div>
+          <label for="new-user-nama" class="block text-xs font-semibold text-slate-600 mb-1">Nama Lengkap Petugas</label>
+          <input id="new-user-nama" type="text" required placeholder="Siti Aminah" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 outline-none" />
+        </div>
+        <div>
+          <label for="new-user-email" class="block text-xs font-semibold text-slate-600 mb-1">Email Login</label>
+          <input id="new-user-email" type="email" required placeholder="staff@pesantren.id" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 outline-none" />
+        </div>
+        <div>
+          <label for="new-user-password" class="block text-xs font-semibold text-slate-600 mb-1">Kata Sandi Awal (min. 6 karakter)</label>
+          <input id="new-user-password" type="password" minlength="6" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 outline-none" />
+        </div>
+        <div>
+          <label for="new-user-role" class="block text-xs font-semibold text-slate-600 mb-1">Hak Akses (Role)</label>
+          <select id="new-user-role" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 outline-none">
+            <option value="staff">Staff Administrasi</option>
+            <option value="admin">Admin / Bendahara</option>
+          </select>
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" data-close-modal="user-modal" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Batal</button>
+          <button type="submit" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-semibold">Daftarkan Akun</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: KONFIRMASI IN-APP
+  ========================================================== -->
+  <div id="confirm-modal" class="no-print hidden fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm p-5 space-y-4">
+      <div>
+        <h3 id="confirm-modal-title" class="text-base font-bold text-slate-900">Konfirmasi</h3>
+        <p id="confirm-modal-message" class="mt-1.5 text-xs text-slate-600 leading-relaxed"></p>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="confirm-cancel-btn" type="button" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Batal</button>
+        <button id="confirm-ok-btn" type="button" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-semibold">Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: IN-APP PRINT PREVIEW (KWITANSI & REKAP LAPORAN)
+       Wajib mencetak langsung di dalam aplikasi (TANPA window.open)
+  ========================================================== -->
+  <div id="print-preview-modal" class="no-print hidden fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-6 bg-slate-900/75 backdrop-blur-xs">
+    <div class="bg-slate-100 rounded-2xl shadow-2xl border border-slate-300 w-full max-w-5xl max-h-[94vh] flex flex-col overflow-hidden">
+      <!-- Toolbar -->
+      <div class="px-5 py-3.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            </svg>
+          </div>
+          <div>
+            <h3 id="print-preview-title" class="text-sm font-bold text-slate-900">Print Preview</h3>
+            <p class="text-[11px] text-slate-500">Siap cetak langsung ke printer atau Simpan sebagai PDF</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <!-- Optional receipt selector if multiple receipts exist for a bill -->
+          <select id="print-receipt-selector" class="hidden rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 outline-none"></select>
+
+          <button id="btn-execute-print" class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-semibold shadow-xs transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            </svg>
+            <span>Cetak / Simpan PDF</span>
+          </button>
+          <button data-close-modal="print-preview-modal" class="rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">Tutup</button>
+        </div>
+      </div>
+
+      <!-- Paper Preview Canvas -->
+      <div class="flex-1 overflow-auto p-4 sm:p-8 flex justify-center">
+        <div id="print-preview-paper" class="bg-white shadow-lg border border-slate-200 text-slate-900 w-full max-w-[210mm] p-6 sm:p-8 rounded-sm">
+          <!-- Rendered by print.js -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       DEDICATED IN-APP PRINT TARGET (VISIBLE ONLY IN @media print)
+  ========================================================== -->
+  <div id="print-section" class="hidden"></div>
+
+  <!-- Entry Point ES Module -->
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
