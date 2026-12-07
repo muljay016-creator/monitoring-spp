@@ -10,12 +10,12 @@ import { getAuth } from "https://www.gstatic.com/firebasejs/11.2.0/firebase-auth
 import { getFirestore } from "https://www.gstatic.com/firebasejs/11.2.0/firebase-firestore.js";
 
 export const firebaseConfig = {
-  apiKey: "GANTI_DENGAN_API_KEY_ANDA",
-  authDomain: "GANTI_DENGAN_PROJECT_ID.firebaseapp.com",
-  projectId: "GANTI_DENGAN_PROJECT_ID",
-  storageBucket: "GANTI_DENGAN_PROJECT_ID.firebasestorage.app",
-  messagingSenderId: "GANTI_DENGAN_SENDER_ID",
-  appId: "GANTI_DENGAN_APP_ID"
+  apiKey: "AIzaSyA2N8od0nMJrZNKn-c_gaE71ELeCY9Kn3Q",
+  authDomain: "monitoring-spp-f4123.firebaseapp.com",
+  projectId: "monitoring-spp-f4123",
+  storageBucket: "monitoring-spp-f4123.firebasestorage.app",
+  messagingSenderId: "420995142868",
+  appId: "1:420995142868:web:16bc1b4acf352b0997d741"
 };
 
 export const COLLECTIONS = {
