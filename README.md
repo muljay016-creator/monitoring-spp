@@ -20,6 +20,7 @@ monitoring-spp-santri/
 │   └── app.js              # Controller utama & state aplikasi
 ├── firestore.rules         # Aturan keamanan Firestore berbasis role
 └── README.md
+
 Cara Konfigurasi Firebase
 Buka Firebase Console dan buat project baru (atau gunakan project yang sudah ada).
 Aktifkan Authentication -> Sign-in method -> Email/Password.
