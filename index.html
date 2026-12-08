@@ -50,13 +50,17 @@
   <!-- =========================================================
        LOADING OVERLAY (AUTH CHECK)
   ========================================================== -->
-  <div id="auth-loading-view" class="no-print fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-50">
+  <div id="auth-loading-view" class="no-print fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-50 p-6 text-center">
     <div class="w-12 h-12 rounded-2xl bg-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-600/20 mb-4 animate-pulse">
       <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
       </svg>
     </div>
-    <p class="text-sm font-medium text-slate-600">Memuat sistem Monitoring SPP...</p>
+    <p id="auth-loading-text" class="text-sm font-medium text-slate-600">Memuat sistem Monitoring SPP...</p>
+    <div id="boot-error-box" class="hidden mt-4 max-w-md rounded-xl border border-rose-200 bg-rose-50 p-4 text-left text-xs text-rose-800 space-y-1.5">
+      <p class="font-bold text-rose-900">Aplikasi Gagal Dimuat</p>
+      <p id="boot-error-detail" class="leading-relaxed"></p>
+    </div>
   </div>
 
   <!-- =========================================================
@@ -986,6 +990,42 @@
        DEDICATED IN-APP PRINT TARGET (VISIBLE ONLY IN @media print)
   ========================================================== -->
   <div id="print-section" class="hidden"></div>
+
+  <!-- Diagnostik awal jika dibuka via file:// atau modul gagal dimuat -->
+  <script>
+    (function () {
+      function showBootError(msg) {
+        var box = document.getElementById("boot-error-box");
+        var detail = document.getElementById("boot-error-detail");
+        var txt = document.getElementById("auth-loading-text");
+        if (txt) txt.textContent = "Tidak dapat melanjutkan pemuatan aplikasi";
+        if (detail) detail.innerHTML = msg;
+        if (box) box.classList.remove("hidden");
+      }
+
+      if (window.location.protocol === "file:") {
+        showBootError(
+          "Anda membuka file langsung lewat <code>file://</code>. Browser memblokir JavaScript ES Modules pada protokol ini.<br><br>" +
+          "Jalankan lewat server lokal: buka terminal di folder proyek lalu ketik <code>npx serve .</code> atau <code>python -m http.server 8080</code>, lalu buka <code>http://localhost:8080</code>."
+        );
+        return;
+      }
+
+      window.addEventListener("error", function (ev) {
+        if (!window.__SPP_APP_BOOTED__ && ev && ev.message) {
+          showBootError("Terjadi error saat memuat skrip: <code>" + ev.message + "</code>. Periksa koneksi internet (CDN Firebase) dan Console F12.");
+        }
+      });
+
+      setTimeout(function () {
+        if (!window.__SPP_APP_BOOTED__) {
+          showBootError(
+            "Modul aplikasi belum merespons setelah 6 detik. Pastikan koneksi internet aktif (untuk memuat Firebase SDK dari <code>gstatic.com</code>) dan periksa Console browser (<code>F12</code>) untuk detail error."
+          );
+        }
+      }, 6000);
+    })();
+  </script>
 
   <!-- Entry Point ES Module -->
   <script type="module" src="./js/app.js"></script>
