@@ -94,52 +94,32 @@ function init() {
     document.getElementById("firebase-config-warning")?.classList.remove("hidden");
   }
 
-  // Set default input bulan filter & generate tagihan secara aman
-  const filterBulanEl = document.getElementById("filter-bulan");
-  const genBulanEl = document.getElementById("gen-bulan");
-  if (filterBulanEl) filterBulanEl.value = state.filters.bulan;
-  if (genBulanEl) genBulanEl.value = state.filters.bulan;
+  // Set default input bulan filter & generate tagihan
+  document.getElementById("filter-bulan").value = state.filters.bulan;
+  document.getElementById("gen-bulan").value = state.filters.bulan;
 
   bindStaticEventListeners();
 
-  // Pengaman: jika dalam 3 detik Firebase belum merespons, tetap buka layar Login
-  const loadingFallback = setTimeout(() => {
-    document.getElementById("auth-loading-view")?.classList.add("hidden");
-    document.getElementById("login-view")?.classList.remove("hidden");
-  }, 3000);
+  subscribeAuthState(
+    async (profile) => {
+      state.userProfile = profile;
+      document.getElementById("auth-loading-view").classList.add("hidden");
+      document.getElementById("login-view").classList.add("hidden");
+      document.getElementById("app-shell").classList.remove("hidden");
 
-  try {
-    subscribeAuthState(
-      async (profile) => {
-        clearTimeout(loadingFallback);
-        state.userProfile = profile;
-        document.getElementById("auth-loading-view")?.classList.add("hidden");
-        document.getElementById("login-view")?.classList.add("hidden");
-        document.getElementById("app-shell")?.classList.remove("hidden");
-
-        applyRolePermissions(profile);
-        await loadAllData();
-      },
-      () => {
-        clearTimeout(loadingFallback);
-        state.userProfile = null;
-        document.getElementById("auth-loading-view")?.classList.add("hidden");
-        document.getElementById("app-shell")?.classList.add("hidden");
-        document.getElementById("login-view")?.classList.remove("hidden");
-      },
-      (err) => {
-        clearTimeout(loadingFallback);
-        document.getElementById("auth-loading-view")?.classList.add("hidden");
-        document.getElementById("login-view")?.classList.remove("hidden");
-        showToast(err?.message || "Gagal memverifikasi akses akun.", "error");
-      }
-    );
-  } catch (err) {
-    clearTimeout(loadingFallback);
-    document.getElementById("auth-loading-view")?.classList.add("hidden");
-    document.getElementById("login-view")?.classList.remove("hidden");
-    console.error("Init error:", err);
-  }
+      applyRolePermissions(profile);
+      await loadAllData();
+    },
+    () => {
+      state.userProfile = null;
+      document.getElementById("auth-loading-view").classList.add("hidden");
+      document.getElementById("app-shell").classList.add("hidden");
+      document.getElementById("login-view").classList.remove("hidden");
+    },
+    (err) => {
+      showToast(err?.message || "Gagal memverifikasi akses akun.", "error");
+    }
+  );
 }
 
 /* =========================================================
