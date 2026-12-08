@@ -87,20 +87,27 @@ export async function resolveUserProfile(firebaseUser) {
  * Mendengarkan perubahan status login Firebase Auth
  */
 export function subscribeAuthState(onAuthenticated, onUnauthenticated, onError) {
-  return onAuthStateChanged(auth, async (firebaseUser) => {
-    if (!firebaseUser) {
+  return onAuthStateChanged(
+    auth,
+    async (firebaseUser) => {
+      if (!firebaseUser) {
+        onUnauthenticated();
+        return;
+      }
+      try {
+        const profile = await resolveUserProfile(firebaseUser);
+        onAuthenticated(profile);
+      } catch (err) {
+        await signOut(auth);
+        if (onError) onError(err);
+        onUnauthenticated();
+      }
+    },
+    (authErr) => {
+      if (onError) onError(authErr);
       onUnauthenticated();
-      return;
     }
-    try {
-      const profile = await resolveUserProfile(firebaseUser);
-      onAuthenticated(profile);
-    } catch (err) {
-      await signOut(auth);
-      if (onError) onError(err);
-      onUnauthenticated();
-    }
-  });
+  );
 }
 
 /**
