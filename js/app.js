@@ -88,11 +88,14 @@ const state = {
 /* =========================================================
    INITIALIZATION & AUTH SUBSCRIPTION
 ========================================================= */
+function showLoginScreen() {
+  document.getElementById("auth-loading-view").classList.add("hidden");
+  document.getElementById("app-shell").classList.add("hidden");
+  document.getElementById("login-view").classList.remove("hidden");
+}
+
 function init() {
-  // Tampilkan banner peringatan jika firebaseConfig masih placeholder
-  if (!isFirebaseConfigured()) {
-    document.getElementById("firebase-config-warning")?.classList.remove("hidden");
-  }
+  window.__SPP_APP_BOOTED__ = true;
 
   // Set default input bulan filter & generate tagihan
   document.getElementById("filter-bulan").value = state.filters.bulan;
@@ -100,8 +103,25 @@ function init() {
 
   bindStaticEventListeners();
 
+  // Jika firebaseConfig belum diisi, langsung tampilkan halaman login + banner panduan
+  if (!isFirebaseConfigured()) {
+    document.getElementById("firebase-config-warning")?.classList.remove("hidden");
+    showLoginScreen();
+    return;
+  }
+
+  let authResolved = false;
+  const authFallbackTimer = setTimeout(() => {
+    if (!authResolved) {
+      showLoginScreen();
+      showToast("Koneksi Firebase Auth lambat/gagal. Periksa firebase-config.js & jaringan Anda.", "warning");
+    }
+  }, 5000);
+
   subscribeAuthState(
     async (profile) => {
+      authResolved = true;
+      clearTimeout(authFallbackTimer);
       state.userProfile = profile;
       document.getElementById("auth-loading-view").classList.add("hidden");
       document.getElementById("login-view").classList.add("hidden");
@@ -111,12 +131,15 @@ function init() {
       await loadAllData();
     },
     () => {
+      authResolved = true;
+      clearTimeout(authFallbackTimer);
       state.userProfile = null;
-      document.getElementById("auth-loading-view").classList.add("hidden");
-      document.getElementById("app-shell").classList.add("hidden");
-      document.getElementById("login-view").classList.remove("hidden");
+      showLoginScreen();
     },
     (err) => {
+      authResolved = true;
+      clearTimeout(authFallbackTimer);
+      showLoginScreen();
       showToast(err?.message || "Gagal memverifikasi akses akun.", "error");
     }
   );
